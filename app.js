@@ -116,8 +116,25 @@ function compactName(name) {
   return nameKey(name).replace(/\s+/g, '');
 }
 
+// Only the three confirmed short names from the original v1 layout.
+const confirmedShortNames = new Map();
+function registerShortNames(plan) {
+  confirmedShortNames.clear();
+  for (const [label, number, word] of [['C6', 3, 0], ['C4', 6, 0], ['B1', 5, 1]]) {
+    const original = nameKey(plan[TABLE_LAYOUT.findIndex(t => t.label === label)][number - 1]);
+    const short = original.split(' ')[word];
+    if (short) confirmedShortNames.set(short, original);
+  }
+}
+
+function matchedName(name) {
+  const key = nameKey(name);
+  const short = key.replace(/\s*\([^()]*\)$/, '').trim();
+  return confirmedShortNames.get(short) || key;
+}
+
 function sameSeatedPerson(a, b) {
-  const left = nameKey(a), right = nameKey(b);
+  const left = matchedName(a), right = matchedName(b);
   if (!left || !right) return false;
   if (left === right) return true;
   if (!left.includes(' ') || !right.includes(' ')) return false;
@@ -795,6 +812,7 @@ async function unlockDefaultPlan(passcode) {
 async function prepareDefaultPlan() {
   try {
     const plan = await unlockDefaultPlan(guestKey());
+    registerShortNames(plan);
     seatingPlan = loadSeatingPlan();
     if (!seatingTotals().assigned && !localStorage.getItem(PLAN_V1_APPLIED)) {
       seatingPlan = plan.map(row => row.slice());
