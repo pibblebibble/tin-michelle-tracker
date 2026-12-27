@@ -101,18 +101,71 @@ function refreshSeatingRoster() {
   updateUnassignedRemark();
 }
 
-function seatOf(name) {
-  const wanted = cleanName(name).toLocaleLowerCase();
-  if (!wanted) return '';
-  for (let tableIndex = 0; tableIndex < seatingPlan.length; tableIndex += 1) {
-    if (seatingPlan[tableIndex].some(value => cleanName(value).toLocaleLowerCase() === wanted)) return TABLE_LAYOUT[tableIndex].label;
+// Compare the names already unlocked in this browser. A shared surname alone
+// cannot distinguish different members of a family.
+function nameKey(name) {
+  return cleanName(name).normalize('NFC').toLowerCase().replace(/['’]/g, '');
+}
+
+function peopleFor(name) {
+  const parts = cleanName(name).split(/\s+(?:and|&)\s+/i);
+  return parts.length === 2 && parts.every(part => part.includes(' ')) ? parts : [cleanName(name)];
+}
+
+function compactName(name) {
+  return nameKey(name).replace(/\s+/g, '');
+}
+
+function sameSeatedPerson(a, b) {
+  const left = nameKey(a), right = nameKey(b);
+  if (!left || !right) return false;
+  if (left === right) return true;
+  if (!left.includes(' ') || !right.includes(' ')) return false;
+  if (compactName(left) === compactName(right)) return true;
+  const [short, full] = left.length < right.length ? [left, right] : [right, left];
+  const words = short.split(' ');
+  const longer = full.split(' ');
+  if (words.length === longer.length) {
+    // Permit a single doubled final vowel only with two preceding names in common.
+    return words.length >= 3 && /[aeiou]$/.test(short) && full === short + short.slice(-1);
   }
-  return '';
+  return words.length >= 2 && words.every((word, i) => longer[i] === word);
+}
+
+function seatIndexByName() {
+  const seats = [];
+  seatingPlan.forEach((table, i) => table.forEach(name => {
+    if (name) seats.push({name, label: TABLE_LAYOUT[i].label});
+  }));
+  const roster = [...new Set(seatingRoster().flatMap(peopleFor).map(nameKey))];
+  const results = new Map();
+  for (const person of roster) {
+    const exact = seats.filter(s => nameKey(s.name) === person);
+    if (exact.length) {
+      results.set(person, exact[0].label);
+      continue;
+    }
+    const matches = seats.filter(s => sameSeatedPerson(s.name, person));
+    if (matches.length !== 1) continue;
+    const seat = matches[0];
+    if (roster.some(other => other !== person && sameSeatedPerson(other, seat.name))) continue;
+    results.set(person, seat.label);
+  }
+  for (const seat of seats) results.set(nameKey(seat.name), seat.label);
+  return results;
+}
+
+function seatOf(name, seats = seatIndexByName()) {
+  const direct = seats.get(nameKey(name));
+  if (direct) return direct;
+  const labels = peopleFor(name).map(person => seats.get(nameKey(person)));
+  return labels.every(Boolean) ? [...new Set(labels)].join(', ') : '';
 }
 
 function unassignedGuestNames() {
-  const assigned = new Set(seatingPlan.flat().filter(Boolean).map(name => cleanName(name).toLocaleLowerCase()));
-  return seatingRoster().filter(name => !assigned.has(name.toLocaleLowerCase()));
+  const seats = seatIndexByName();
+  return seatingRoster().flatMap(name => seatOf(name, seats) ? [] :
+    peopleFor(name).filter(person => !seatOf(person, seats)));
 }
 
 function updateUnassignedRemark() {
@@ -229,8 +282,9 @@ function findNameMatches(name, excludeTable, excludeSeat) {
     if (!candidate) return;
     const candidateTokens = candidate.split(' ');
     const exact = candidate === normalized;
+    const overlaps = peopleFor(name).some(person => peopleFor(guestName).some(other => sameSeatedPerson(person, other)));
     const strongPartial = !exact && inputTokens.every(inputToken => candidateTokens.some(candidateToken => candidateToken === inputToken || (inputToken.length >= 4 && candidateToken.startsWith(inputToken))));
-    if (exact || strongPartial) matches.push({ tableIndex, seatIndex, name: guestName, exact });
+    if (exact || overlaps || strongPartial) matches.push({ tableIndex, seatIndex, name: guestName, exact });
   }));
   return matches;
 }
@@ -611,8 +665,9 @@ function normaliseGuest(row) {
 }
 
 function guestRowsHtml(rows, attending) {
+  const indexByName = seatIndexByName();
   return rows.map((guest, index) => {
-    const seats = [seatOf(guest.name), guest.plusOneName ? seatOf(guest.plusOneName) : ''].filter(Boolean);
+    const seats = [seatOf(guest.name, indexByName), guest.plusOneName ? seatOf(guest.plusOneName, indexByName) : ''].filter(Boolean);
     const seatText = [...new Set(seats)].join(', ');
     const status = attending ? `<span class="attending-label">Attending${guest.bringing ? ' · 2' : ''}</span>` : '<span class="declined-label">Declined</span>';
     const plusOne = guest.bringing ? escapeHtml(guest.plusOneName || 'Name not given') : '—';
@@ -686,8 +741,9 @@ async function refreshGuests(announce = false) {
 }
 
 function downloadGuestCsv() {
+  const indexByName = seatIndexByName();
   const header = ['Name', 'Attending', 'Plus-one', 'Dietary', 'WhatsApp', 'Email', 'Table', 'Message'];
-  const lines = guestData.rows.map(guest => [guest.name, guest.attending ? 'Yes' : 'No', guest.plusOneName, guest.dietary, guest.phone, guest.email, seatOf(guest.name), guest.message]);
+  const lines = guestData.rows.map(guest => [guest.name, guest.attending ? 'Yes' : 'No', guest.plusOneName, guest.dietary, guest.phone, guest.email, seatOf(guest.name, indexByName), guest.message]);
   const csv = [header, ...lines].map(line => line.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
