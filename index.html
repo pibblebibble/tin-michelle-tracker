@@ -184,6 +184,7 @@
           <span>Version</span>
           <input id="seatingVersion" type="text" maxlength="12" value="v1" autocomplete="off">
         </label>
+        <button class="planner-button planner-button-secondary" type="button" id="loadPlanV1" hidden>Load v1 · 27 Dec</button>
         <button class="planner-button planner-button-secondary" type="button" onclick="saveSeatingPlan()"><i class="ph ph-floppy-disk" aria-hidden="true"></i>Save plan</button>
         <button class="planner-button planner-button-primary" type="button" onclick="printSeatingPlan()"><i class="ph ph-printer" aria-hidden="true"></i>Print / Save PDF</button>
       </div>
@@ -192,7 +193,7 @@
     <div class="table-picker" id="tablePicker" aria-label="Choose a table"></div>
     <div class="seat-planner-message" id="seatingSaveStatus" role="status" aria-live="polite">Changes are saved in this browser.</div>
     <details class="version-history" id="versionHistory" hidden>
-      <summary>Exported versions</summary>
+      <summary>Version history</summary>
       <ul id="versionHistoryList"></ul>
     </details>
     <div class="seat-floorplan-scroll">
@@ -251,6 +252,6 @@
   </footer>
 </main>
 
-<script src="app.js?v=20261008-9"></script>
+<script src="app.js?v=20261227-1"></script>
 </body>
 </html>
