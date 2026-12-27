@@ -719,11 +719,59 @@ function lockTracker() {
 
 let appStarted = false;
 
-function startApp() {
-  document.querySelector('#lockScreen').hidden = true;
-  document.querySelector('main.site').hidden = false;
+// Reception plan v1, 27 Dec 2026. Keep names out of the public bundle.
+const PLAN_V1 = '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';
+const PLAN_V1_APPLIED = STORE + '20261227-v1';
+async function unlockDefaultPlan(passcode) {
+  const bytes = Uint8Array.from(atob(PLAN_V1), c => c.charCodeAt(0));
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(passcode), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({
+    name: 'PBKDF2', salt: bytes.slice(0, 16), iterations: 600000, hash: 'SHA-256'
+  }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(16, 28)}, key, bytes.slice(28));
+  const plan = JSON.parse(new TextDecoder().decode(plain));
+  if (plan.length !== TABLE_LAYOUT.length || !plan.every((t,i) =>
+    Array.isArray(t) && t.length === TABLE_LAYOUT[i].capacity && t.every(v => typeof v === 'string')
+  )) throw new Error('Invalid seating layout');
+  return plan;
+}
+
+async function prepareDefaultPlan() {
+  try {
+    const plan = await unlockDefaultPlan(guestKey());
+    seatingPlan = loadSeatingPlan();
+    if (!seatingTotals().assigned && !localStorage.getItem(PLAN_V1_APPLIED)) {
+      seatingPlan = plan.map(row => row.slice());
+      localStorage.setItem(SEATING_STORAGE, JSON.stringify(seatingPlan));
+      localStorage.setItem(SEATING_VERSION_STORAGE, SEATING_PLAN_VERSION);
+      localStorage.setItem(SEATING_LABEL_STORAGE, 'v1');
+    }
+    localStorage.setItem(PLAN_V1_APPLIED, '1');
+    const button = document.querySelector('#loadPlanV1');
+    if (!button) return;
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      if (!confirm('Load v1 from 27 Dec 2026? Your current plan will be saved in version history.')) return;
+      const backup = {version: versionLabel() + ' (backup)', when: new Date().toLocaleString(), assigned: seatingTotals().assigned, plan: seatingPlan};
+      localStorage.setItem(SEATING_HISTORY_STORAGE, JSON.stringify([backup, ...loadSeatingHistory()]));
+      seatingPlan = plan.map(row => row.slice());
+      document.querySelector('#seatingVersion').value = 'v1';
+      persistSeatingPlan();
+      renderSeatingHistory();
+      renderFloorplan();
+      setSeatingStatus('Loaded v1. Previous seats saved in version history.');
+    });
+  } catch {
+    setSeatingStatus('Could not unlock the December plan. Your saved seats are unchanged.', 'error');
+  }
+}
+
+async function startApp() {
   if (appStarted) return;
   appStarted = true;
+  await prepareDefaultPlan();
+  document.querySelector('#lockScreen').hidden = true;
+  document.querySelector('main.site').hidden = false;
   updateCountdown();
   bindTasks();
   setupSeatingPlanner();
@@ -751,7 +799,7 @@ function setupLock() {
       storeGuests(rows);
       input.value = '';
       message.textContent = '';
-      startApp();
+      await startApp();
     } catch (error) {
       const reason = String(error.message || '');
       message.textContent = /wrong passcode/i.test(reason) ? 'That passcode is not right. Please try again.'
@@ -765,8 +813,7 @@ function setupLock() {
 
   if (guestKey()) {
     // Same session: open straight away and refresh the list in the background.
-    startApp();
-    refreshGuests();
+    startApp().then(() => refreshGuests());
   } else {
     requestAnimationFrame(() => input.focus());
   }
